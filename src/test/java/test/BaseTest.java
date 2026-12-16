@@ -13,7 +13,7 @@ import org.testng.annotations.*;
 import org.testng.annotations.Optional;
 import page.BasePage;
 import page.commonPage;
-
+import page.getLocators;
 
 import java.io.*;
 import java.nio.file.Files;
@@ -27,7 +27,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static helpers.download.Locators;
 import static utils.InternetChecker.waitForInternet;
 import static utils.constant.config;
 
@@ -42,13 +41,16 @@ public class BaseTest {
     protected BasePage commonPage;
     private String browserName;
 
-    @BeforeTest
+
+    @BeforeSuite
     public static void setUpAll() throws IOException, InterruptedException, GeneralSecurityException {
         boolean connected = waitForInternet(10, 120);
         if (!connected) {
             System.out.println("No internet connection. Please check your network.");
+            getLocators.loadWorkbook();      // fall back to the last downloaded copy
+            return;
         }
-        Locators();
+        getLocators.downloadFreshSheet();
     }
 
     public static String property(String value) throws IOException {
@@ -121,7 +123,7 @@ public class BaseTest {
         basePage = new BasePage(page);
     }
 
-    @AfterMethod
+    @AfterMethod(alwaysRun = true)
     public void tearDown(ITestResult result, ITestContext context1) throws IOException {
         LocalDateTime currentDateTime = LocalDateTime.now();
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
@@ -134,7 +136,7 @@ public class BaseTest {
 
         Path videoPath = page.video().path();
         System.out.println("Video path: " + videoPath);
-        String traceName = result.getMethod().getMethodName()+ context1.getCurrentXmlTest().getParameter("id") + "-trace.zip";
+        String traceName = result.getMethod().getMethodName() + context1.getCurrentXmlTest().getParameter("id") + "-trace.zip";
         File traceFile = new File("trace/" + traceName);
 
         // Stop tracing and export it

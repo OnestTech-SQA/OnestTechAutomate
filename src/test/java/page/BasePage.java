@@ -13,7 +13,6 @@ import java.util.HashMap;
 import java.util.List;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
-import static page.getLocators.getLocator;
 
 /**
  * BasePage class provides common methods for interacting with web elements using Playwright.
@@ -44,18 +43,86 @@ public class BasePage {
      * @param locatorName The name of the locator.
      * @return A HashMap containing locator details such as type, locator, pages, and description.
      */
+
+    protected String currentProjectRole;
+
+    protected void setCurrentProjectRole(String projectRole) {
+
+        if (projectRole == null || projectRole.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "ProjectNameRole cannot be empty."
+            );
+        }
+
+        this.currentProjectRole = projectRole.trim();
+
+        System.out.println(
+                "BasePage Current Project Role: " + this.currentProjectRole
+        );
+    }
+
+    // Read any column from the selected project/role
+    public String OT_getText(String columnName) {
+
+        if (currentProjectRole == null ||
+                currentProjectRole.trim().isEmpty()) {
+
+            throw new IllegalStateException(
+                    "Project role has not been selected."
+            );
+        }
+
+        return getLocators.getLocator(
+                currentProjectRole,
+                columnName
+        );
+    }
+
+
+    /**
+     * Retrieves one locator from the selected ProjectNameRole row.
+     *
+     * IMPORTANT:
+     * - locatorName is a Google Sheet column/header, e.g. "RoleButtonLocator".
+     * - currentProjectRole is the value in the ProjectNameRole column, e.g. "HRM_Admin".
+     *
+     * The returned map preserves the keys used by the existing BasePage methods:
+     * "locator" and "pages".
+     */
     public HashMap<String, String> locatorMap(String locatorName) {
+
+        if (currentProjectRole == null || currentProjectRole.trim().isEmpty()) {
+            throw new IllegalStateException(
+                    "Project role has not been selected. Call OT_setProjectRoleByRow() first."
+            );
+        }
+
+        if (locatorName == null || locatorName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Locator name cannot be null or empty.");
+        }
+
+        // Find the selected ProjectNameRole row, then read the requested column.
+        String locator = getLocators.getLocator(
+                currentProjectRole,
+                locatorName.trim()
+        );
+
+        if (locator == null || locator.trim().isEmpty()) {
+            throw new IllegalStateException(
+                    "Locator value is empty for column '" + locatorName +
+                    "' and ProjectNameRole '" + currentProjectRole + "'."
+            );
+        }
+
         HashMap<String, String> locatorValue = new HashMap<>();
-        String type = getLocator(locatorName, "type");
-        String locator = getLocator(locatorName, "locator").replace("\u00A0", " ");
-        String pages = getLocator(locatorName, "page").replace("\u00A0", " ");
-        String description = getLocator(locatorName, "Description").replace("\u00A0", " ");
-        locatorValue.put("type", type);
-        locatorValue.put("locator", locator);
-        locatorValue.put("pages", pages);
-        locatorValue.put("description", description);
+        locatorValue.put("locator", locator.trim());
+        // The current Google Sheet structure has no separate Pages field.
+        // Keep this key so existing Allure steps do not need to be changed.
+        locatorValue.put("pages", currentProjectRole);
+
         return locatorValue;
     }
+
 
     public void loadingCheck() {
         page.waitForLoadState(LoadState.LOAD);
@@ -68,6 +135,7 @@ public class BasePage {
      * @param index       Optional index for nth element.
      * @return True if the element is enabled, otherwise false.
      */
+
     public boolean OT_isEnabled(String locatorName, Integer... index) {
         HashMap<String, String> locatorValue = locatorMap(locatorName);
         return Allure.step("Checking if " + locatorName + " is enabled on page " + locatorValue.get("pages"), () -> {
@@ -369,6 +437,9 @@ public class BasePage {
         });
     }
 
+
+
+
     /**
      * Checks if the element exists.
      *
@@ -471,6 +542,8 @@ public class BasePage {
             page.keyboard().press("Enter");
         });
     }
+
+
 
     public String OT_GetAuthorizationCode() {
         loadingCheck();
@@ -1253,6 +1326,22 @@ public class BasePage {
                 Locator locator = page.locator("text=" + text);
                 locator.waitFor(new Locator.WaitForOptions().setTimeout(3000).setState(WaitForSelectorState.VISIBLE));
                 return locator.isVisible();
+            } catch (Exception e) {
+                return false;
+            }
+        });
+    }
+
+    public boolean OT_isAnyTextPresent(String text) {
+
+        return Allure.step("Checking if text \"" + text + "\" is present on the page", () -> {
+            try {
+                loadingCheck();
+
+                String pageContent = page.locator("body").innerText();
+
+                return pageContent.toLowerCase().contains(text.trim().toLowerCase());
+
             } catch (Exception e) {
                 return false;
             }
