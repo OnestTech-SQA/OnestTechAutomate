@@ -17,7 +17,5 @@ public class constant {
         } catch (NullPointerException e) {
             return BaseDir + "/config.properties";
         }
-
-
     }
 }
