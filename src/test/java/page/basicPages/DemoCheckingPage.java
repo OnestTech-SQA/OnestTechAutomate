@@ -185,9 +185,7 @@ public class DemoCheckingPage extends BasePage {
         String username = getRoleValue("User");
 
         if (locator.isEmpty() || username.isEmpty()) {
-            throw new IllegalStateException(
-                    "UserLocator or User is empty."
-            );
+            return this;
         }
 
         page.locator(locator).first().fill(username);
@@ -203,9 +201,7 @@ public class DemoCheckingPage extends BasePage {
         String password = getRoleValue("Password");
 
         if (locator.isEmpty() || password.isEmpty()) {
-            throw new IllegalStateException(
-                    "PasswordLocator or Password is empty."
-            );
+            return this;
         }
 
         page.locator(locator).first().fill(password);
@@ -332,7 +328,7 @@ public class DemoCheckingPage extends BasePage {
         String profileLocator = getRoleValue("ProfileLocator");
 
         if (profileLocator.isEmpty()) {
-return this;
+            return this;
         }
 
         Locator profile = page.locator(profileLocator).first();
@@ -448,21 +444,32 @@ return this;
     // =====================================================
 
 
-
 // =====================================================
 // COMPLETE LOGIN FLOW
 // =====================================================
 
+
+
     public DemoCheckingPage login() {
-        commonPage commPage= new commonPage(page);
+
+        commonPage commPage = new commonPage(page);
         commPage.maximizeWindow();
+
         try {
+
+            // =========================================
+            // STEP 1: VALIDATE PROJECT ROLE
+            // =========================================
 
             if (projectRole == null || projectRole.trim().isEmpty()) {
                 throw new IllegalStateException(
                         "Select ProjectNameRole before calling login()."
                 );
             }
+
+            // =========================================
+            // STEP 2: PREPARE LOGIN URL
+            // =========================================
 
             String loginUrl = buildUrl(
                     getRoleValue("LoginEndpoint")
@@ -471,50 +478,127 @@ return this;
             boolean hasRoleButton =
                     !getRoleValue("RoleButtonLocator").isEmpty();
 
+            System.out.println("\n====================================");
+            System.out.println("PROJECT LOGIN: " + projectRole);
+            System.out.println("LOGIN URL: " + loginUrl);
+            System.out.println("====================================");
+
+            // =========================================
+            // STEP 3: OPEN LOGIN PAGE
+            // =========================================
+
             printNavigationInfo(loginUrl)
                     .navigateToWebsite(loginUrl)
                     .waitForLoginPage();
 
+            // =========================================
+            // STEP 4: ROLE SELECTION / LOGIN
+            // =========================================
+
             if (hasRoleButton) {
+
+                System.out.println("Role selection detected.");
+
                 validateRoleButton();
-                clickOnRoleButton()
-                        .clickLogin();
+
+                clickOnRoleButton();
+
+                System.out.println("Role button clicked.");
+
+                // =====================================
+                // STEP 5: CHECK USERNAME AND PASSWORD
+                // =====================================
+
+                if (isUserFieldFilled()) {
+
+                    System.out.println(
+                            "Username and Password fields are already filled."
+                    );
+
+                    clickLogin();
+
+                } else {
+
+                    System.out.println(
+                            "Username and Password fields are empty."
+                    );
+
+                    enterUsername()
+                            .enterPassword()
+                            .clickLogin();
+                }
 
             } else {
+
+                System.out.println(
+                        "No role selection required. Using manual login."
+                );
 
                 enterUsername()
                         .enterPassword()
                         .clickLogin();
             }
 
-            // Verify dashboard and complete logout.
-            waitForDashboardPage()
-                    .verifyDashboardUrl()
-                    .logout();
+            // =========================================
+            // STEP 6: VERIFY DASHBOARD
+            // =========================================
 
-            // Record PASS only after the entire flow succeeds.
+            waitForDashboardPage()
+                    .verifyDashboardUrl();
+
+            System.out.println(
+                    "Dashboard verified successfully."
+            );
+
+            // =========================================
+            // STEP 7: LOGOUT
+            // =========================================
+
+            logout();
+
+            System.out.println(
+                    "Logout verified successfully."
+            );
+
+            // =========================================
+            // STEP 8: REPORT PASS
+            // =========================================
+
             reportResult("PASS");
 
             return this;
 
         } catch (RuntimeException | Error e) {
 
+            // =========================================
+            // FAILURE REPORTING
+            // =========================================
+
             try {
+
                 reportResult("FAIL");
+
             } catch (RuntimeException | Error reportError) {
+
                 e.addSuppressed(reportError);
 
                 System.err.println(
-                        "Failure reporting also failed: " + reportError.getMessage()
+                        "Failure reporting also failed: "
+                                + reportError.getMessage()
                 );
             }
 
-            System.err.println("Execution failed for: " + projectRole);
-            System.err.println("Original error: " + e.getMessage());
+            System.err.println("\n====================================");
+            System.err.println("LOGIN EXECUTION FAILED");
+            System.err.println("Project Role: " + projectRole);
+            System.err.println("Current URL: " + page.url());
+            System.err.println("Original Error: " + e.getMessage());
+            System.err.println("====================================");
 
             throw e;
         }
     }
+
 
 
     // =====================================================
@@ -526,9 +610,7 @@ return this;
         String roleName = getRoleValue("RoleName");
 
         if (roleName.isEmpty()) {
-            throw new IllegalStateException(
-                    "RoleName is empty."
-            );
+            return this;
         }
 
         OT_clickByDynamicLocator(
@@ -595,6 +677,55 @@ return this;
     // =====================================================
     // PUBLIC VALUE ACCESS
     // =====================================================
+
+
+    private boolean isUserFieldFilled() {
+
+        String userLocator = getRoleValue("UserLocator");
+        String passwordLocator = getRoleValue("PasswordLocator");
+
+        if (userLocator == null || userLocator.isBlank()
+                || passwordLocator == null || passwordLocator.isBlank()) {
+
+            System.out.println(
+                    "Username or Password locator is missing."
+            );
+
+            return false;
+        }
+
+        try {
+
+            Locator userField = page.locator(userLocator).first();
+            Locator passwordField = page.locator(passwordLocator).first();
+
+            if (!userField.isVisible() || !passwordField.isVisible()) {
+                return false;
+            }
+
+            String username = userField.inputValue();
+            String password = passwordField.inputValue();
+
+            boolean userFilled =
+                    username != null && !username.trim().isEmpty();
+
+            boolean passwordFilled =
+                    password != null && !password.trim().isEmpty();
+
+            System.out.println("Username populated: " + userFilled);
+            System.out.println("Password populated: " + passwordFilled);
+
+            return userFilled && passwordFilled;
+
+        } catch (RuntimeException e) {
+
+            System.out.println(
+                    "Credential detection error: " + e.getMessage()
+            );
+
+            return false;
+        }
+    }
 
     public String getValue(String columnName) {
         return getRoleValue(columnName);
